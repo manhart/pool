@@ -190,6 +190,59 @@ class GUI_Module
         if (changed) input.dispatchEvent(new Event('change', {bubbles: true}));
     }
 
+    /**
+     * @param {HTMLFormElement} form
+     * @returns {boolean}
+     */
+    isFormDirty(form)
+    {
+        const fields = form.querySelectorAll('input, select, textarea');
+
+        for(const el of fields) {
+            if(el.disabled || el.readOnly || !el.name) continue;
+
+            const type = (el.type || '').toLowerCase();
+            const tag = el.tagName.toLowerCase();
+
+            if(type === 'checkbox' || type === 'radio') {
+                if(el.checked !== el.defaultChecked) {
+                    return true;
+                }
+                continue;
+            }
+
+            if(tag === 'select') {
+                // select-multiple: compare per option
+                if(el.multiple) {
+                    for(const opt of el.options) {
+                        if(opt.selected !== opt.defaultSelected) return true;
+                    }
+                    continue;
+                }
+
+                // With no default selection, keep -1 so selecting the first option counts as a change.
+                let defaultIndex = -1;
+                for(let i = 0; i < el.options.length; i++) {
+                    if(el.options[i].defaultSelected) {
+                        defaultIndex = i;
+                        break; // first defaultSelected wins
+                    }
+                }
+
+                if(el.selectedIndex !== defaultIndex) {
+                    return true;
+                }
+                continue;
+            }
+
+            // text/number/etc.
+            if(el.value !== el.defaultValue) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     setControlDefault(control, value, {
         setCurrent = true,
         writeLegacyDataset = false,
