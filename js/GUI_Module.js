@@ -641,7 +641,8 @@ class GUI_Module
                 const encoded = responseTypeEncoded === responseType ? '' : ' (encoded)';
                 throw new Error(`Unrecognized response type ${responseTypeEncoded}${encoded} requested`);
         }
-        const promise = fetch(endpointURL, reqOptions).then(responseHandler, this.onFetchNetworkError);
+        const promise = fetch(endpointURL, reqOptions).then(responseHandler,
+            error => this.isAbortError(error) ? this.onFetchAborted(error) : this.onFetchNetworkError(error));
         //add a default handler
         promise.then = this.getThenMod(this.onAjax_UnhandledException).bind(promise);
         return promise;
@@ -653,10 +654,10 @@ class GUI_Module
             error instanceof DOMException &&
             error.name === 'AbortError');
 
-    onFetchNetworkError = error => {
-        if(this.isAbortError(error)) throw error;
-        alert('Netzwerkfehler');
-    }
+    /** The caller's signal cancelled the request before a response arrived; the return value resolves the request. */
+    onFetchAborted = () => {};
+
+    onFetchNetworkError = error => alert('Netzwerkfehler');
 
     onAjax_UnhandledException = e =>
     {
