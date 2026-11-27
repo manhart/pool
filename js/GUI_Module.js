@@ -166,7 +166,7 @@ class GUI_Module
             const wasChecked = input.checked;
             const checked = input.checked = input.value === value;
             if (overwriteDefault) input.defaultChecked = checked;
-            if (checked > wasChecked) input.dispatchEvent(new Event('change', {bubbles: true}));//as per HTML spec only on rise
+            changed = checked > wasChecked;//as per HTML spec only on rise
         }
         else if(isSelect) {
             //select-one compatible @todo multiple
@@ -187,7 +187,10 @@ class GUI_Module
             input.value = value;
             if (overwriteDefault) input.defaultValue = input.value;//in case you missed the memo, JS is strange so only .value will normalize assigned data
         }
-        if (changed) input.dispatchEvent(new Event('change', {bubbles: true}));
+        if (changed) {
+            const detail = {source: 'loadFormValue', overwriteDefault};
+            input.dispatchEvent(new CustomEvent('change', {bubbles: true, detail}));
+        }
     }
 
     /**
