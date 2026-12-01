@@ -47,6 +47,14 @@
     left: 50%;
 }
 
+.toast-header .btn-close {
+    box-sizing: border-box;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    margin-inline-end: 0;
+    background-size: 0.75rem;
+}
+
 .toast rect.error {
     fill: red; /* #f84f31; */
 }

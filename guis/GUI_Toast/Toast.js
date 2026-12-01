@@ -197,15 +197,18 @@ class Toast
         const hideAfter = Math.floor(Date.now() / 1000) + (delay / 1000);
         const now = Date.now();
 
-        const toast = `<div id="${id}" class="toast" role="alert" aria-live="assertive" aria-atomic="true" data-autohide=${autohide}
-data-delay="${delay}" data-hide-after="${hideAfter}" data-created="${now}">
+        const toast = `<div id="${id}" class="toast" role="alert" aria-live="assertive" aria-atomic="true"
+                data-autohide="${autohide}" data-bs-autohide="${autohide}" data-delay="${delay}" data-bs-delay="${delay}"
+                data-hide-after="${hideAfter}" data-created="${now}">
             <div class="toast-header">
-                <svg class="bd-placeholder-img rounded mr-2" width="20" height="20" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" focusable="false" role="img">
+                <svg class="bd-placeholder-img rounded mr-2 me-2" width="20" height="20" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" focusable="false" role="img">
                     <rect width="100%" height="100%" class="${style}"></rect>
                 </svg>
-                <strong class="mr-auto">${title}</strong>
-                <small class="text-muted text-nowrap ml-1">${subtitle}</small>
-                <button type="button" class="ms-2 mb-1 btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                <strong class="mr-auto me-auto">${title}</strong>
+                <small class="text-muted text-nowrap ml-1 ms-1">${subtitle}</small>
+                <button type="button" class="ml-2 ms-2 close btn-close" data-dismiss="toast" data-bs-dismiss="toast" aria-label="Close">
+                    <span class="small visually-hidden" aria-hidden="true">&times;</span>
+                </button>
             </div>
             <div class="toast-body">
                 ${message}
