@@ -19,6 +19,8 @@ use pool\classes\Database\DAO\Informix_DAO;
 use pool\classes\Database\DAO\MSSQL_DAO;
 use pool\classes\Database\DataInterface;
 use pool\classes\Database\Driver;
+use pool\classes\Database\Driver\MSSQL;
+use pool\classes\Database\Operator;
 
 class DataInterfaceParameterTest extends TestCase
 {
@@ -114,9 +116,12 @@ class DataInterfaceParameterTest extends TestCase
         }
     }
 
-    public function testCreateDaoUsesMssqlFallbackForMssqlDriver(): void
+    public function testMssqlFallbackDaoEscapesApostrophesInFilterValues(): void
     {
-        $driver = new CapturingMssqlDriver();
+        $driver = $this->getStubBuilder(MSSQL::class)->disableOriginalConstructor()
+            ->onlyMethods(['connect', 'close', 'getTableColumnsInfo'])->getStub();
+        $driver->method('connect')->willReturn(new Connection(null, $driver));
+        $driver->method('getTableColumnsInfo')->willReturn([[], [], []]);
         $interface = DataInterface::createDataInterface([
             'host' => 'fake',
             'database' => ['pool_test_mssql_dao' => 'fake_db'],
@@ -127,6 +132,8 @@ class DataInterfaceParameterTest extends TestCase
             $dao = DAO::createDAO('RemoteTable', 'pool_test_mssql_dao');
 
             $this->assertInstanceOf(MSSQL_DAO::class, $dao);
+            $filter = new \ReflectionMethod(DAO::class, 'buildFilter');
+            self::assertSame("name = 'O''Connor'", $filter->invoke($dao, [['name', Operator::equal, "O'Connor"]], null, true));
         }
         finally {
             $interface->unregister();
@@ -289,15 +296,5 @@ class CapturingInformixDriver extends CapturingDriver
     public static function getDefaultDAOClass(): string
     {
         return Informix_DAO::class;
-    }
-}
-
-class CapturingMssqlDriver extends CapturingDriver
-{
-    protected static string $name = 'mssql';
-
-    public static function getDefaultDAOClass(): string
-    {
-        return MSSQL_DAO::class;
     }
 }

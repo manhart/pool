@@ -178,12 +178,10 @@ class MSSQL extends Driver
         return sqlsrv_rows_affected($result);
     }
 
-    /**
-     * Escaping special characters not available for MSSQL
-     */
+    /** Escape single quotes in a SQL Server string literal. */
     public function escape(Connection $connection, string $string): string
     {
-        return $string;
+        return str_replace("'", "''", $string);
     }
 
     /**
