@@ -74,16 +74,20 @@ class TranslationProvider_ResourceFile implements TranslationProvider
     {
         $this->lastKey = $key;
         $subTree =& $this->translations;
+        $hasAbortedSubTreeSearch = false;
         foreach (explode('.', $key) as $keyPart) {
-            if (is_string($subTree)) {
+            if ($subTree === false || is_string($subTree)) {
                 $this->error = new Exception("Tried to access subtree of value: '$subTree' accessing: $keyPart @$key");
                 return self::Error;
-            } elseif (!is_array($subTree)) break;
+            } elseif (!is_array($subTree)) {
+                $hasAbortedSubTreeSearch = true;
+                break;
+            }
             else $subTree =& $subTree[$keyPart];
         }
         $result = $subTree ?? $this->translations[$key] ?? null;
         $this->lastResult = print_r($result, true);
-        if (!array_key_exists($key, $this->translations))
+        if (!array_key_exists($key, $this->translations) && $hasAbortedSubTreeSearch)
             return self::TranslationNotExistent;
         elseif (is_string($result))
             return self::OK;
