@@ -225,6 +225,8 @@ class Informix extends Driver
 
         $fieldList = $fields = $pk = [];
         while ($row = $this->fetch($result)) {
+            // Informix ODBC can return unquoted column aliases in lowercase.
+            $row = array_change_key_case($row, CASE_UPPER);
             $columnName = $row['COLUMN_NAME'];
             $colType = (int)$row['COLTYPE'];
             $baseType = $colType & 0xff;

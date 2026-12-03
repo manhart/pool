@@ -13,10 +13,23 @@ declare(strict_types = 1);
 namespace pool\tests;
 
 use PHPUnit\Framework\TestCase;
+use pool\classes\Database\Connection;
 use pool\classes\Database\Driver\Informix;
 
 class InformixDriverParameterTest extends TestCase
 {
+    public function testLowercaseOdbcColumnAliasesSupplyNativeColumnTypes(): void
+    {
+        $driver = $this->getStubBuilder(Informix::class)->disableOriginalConstructor()
+            ->onlyMethods(['query', 'fetch', 'free'])->getStub();
+        $driver->method('query')->willReturn(true);
+        $driver->method('fetch')->willReturn(
+            ['column_name' => 'name1', 'coltype' => 13, 'column_length' => 40, 'column_key' => ''], false,
+        );
+        [$fields] = $driver->getTableColumnsInfo(new Connection(null, $driver), 'test', 'address');
+        self::assertSame(['name1' => 'varchar'], array_column($fields, 'DATA_TYPE', 'COLUMN_NAME'));
+    }
+
     public function testAParameterWrappedInSingleQuotesGetsATrailingSpace(): void
     {
         $this->assertSame(
