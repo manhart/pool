@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use pool\classes\Core\RecordSet;
 use pool\classes\Database\Commands;
+use pool\classes\Database\DAO\Informix_DAO;
+use pool\classes\Database\DAO\MSSQL_DAO;
 use pool\classes\Database\DAO\MySQL_DAO;
 use pool\classes\Database\Operator;
 use pool\classes\Database\SelectLock;
@@ -25,11 +27,54 @@ use pool\classes\Exception\SecurityException;
 
 class DAOTest extends TestCase
 {
+    public static function binaryEqualFilters(): iterable
+    {
+        yield 'MariaDB/MySQL' => [MySQL_DAO::class, '(name1 = ? AND name1 = CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin)'];
+        yield 'MSSQL' => [MSSQL_DAO::class, 'CONVERT(nvarchar(max), name1) COLLATE Latin1_General_100_BIN2 = CONVERT(nvarchar(max), ?)'];
+        yield 'Informix' => [Informix_DAO::class, 'CAST(name1 AS LVARCHAR) = CAST(? AS LVARCHAR)'];
+    }
+
+    #[DataProvider('binaryEqualFilters')]
+    public function testBinaryEqualBuildsDialectSpecificFilter(string $daoClass, string $expected): void
+    {
+        $dao = self::getStubBuilder($daoClass)->disableOriginalConstructor()->onlyMethods(['quoteString'])->getStub();
+        $prefix = $daoClass === MSSQL_DAO::class ? 'N' : '';
+        $dao->method('quoteString')->willReturnCallback(static fn(string $value): string => "$prefix'".str_replace("'", "''", $value)."'");
+        $filter = new \ReflectionMethod($dao, 'buildFilter');
+        $cases = [
+            ["Müller's ", "$prefix'Müller''s '"],
+            [0, '0'],
+            [false, 'false'],
+            [['a'], "($prefix'a')"],
+            [['a', 'b'], "($prefix'a', $prefix'b')"],
+            [new SqlStatement('other.name1'), 'other.name1'],
+            [new SqlStatement("UPPER('abc')"), "UPPER('abc')"],
+            [new SqlStatement('(SELECT other.name1 FROM other WHERE other.id = 1)'), '(SELECT other.name1 FROM other WHERE other.id = 1)'],
+        ];
+        foreach ($cases as [$value, $operand]) {
+            $binary = ['name1', Operator::binaryEqual, $value];
+            self::assertSame(str_replace('?', $operand, $expected), $filter->invoke($dao, [$binary], null, true));
+        }
+        $combined = [['name1', Operator::equal, "O'Connor"], ['name1', Operator::binaryEqual, 'Müller']];
+        self::assertSame("name1 = $prefix'O''Connor' and ".str_replace('?', "$prefix'Müller'", $expected), $filter->invoke($dao, $combined, null, true));
+    }
+
     public function testInFilterQuotesEachListValue(): void
     {
         $dao = TestUserDao::createWithColumns('emailAddress');
         $result = $dao->getMultiple(filter: [['emailAddress', Operator::in, ['a', 'b']]]);
         self::assertStringEndsWith("WHERE emailAddress in ('a', 'b')", $this->sqlFrom($result));
+    }
+
+    public function testBinaryEqualNullUsesTheExistingEqualityAssertion(): void
+    {
+        $dao = TestUserDao::createWithColumns('emailAddress');
+        if ((int)ini_get('zend.assertions') === 1) $this->expectException(\AssertionError::class);
+        $result = $dao->getMultiple(filter: [['emailAddress', Operator::binaryEqual, null]]);
+        self::assertStringEndsWith(
+            'WHERE (emailAddress = NULL AND emailAddress = CONVERT(NULL USING utf8mb4) COLLATE utf8mb4_bin)',
+            $this->sqlFrom($result),
+        );
     }
 
     public static function selectLocks(): iterable

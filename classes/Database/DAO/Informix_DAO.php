@@ -13,6 +13,7 @@ namespace pool\classes\Database\DAO;
 use pool\classes\Core\RecordSet;
 use pool\classes\Database\Commands;
 use pool\classes\Database\DAO;
+use pool\classes\Database\Operator;
 use pool\classes\Exception\DAOException;
 
 use function strtolower;
@@ -49,6 +50,18 @@ class Informix_DAO extends DAO
             Commands::Reset->name => static fn() => 'DEFAULT',
             Commands::Self->name => fn($field) => $field,
         ];
+    }
+
+    /** Compares text in code-set order using Informix LVARCHAR. */
+    protected function buildFilterCondition(string $field, string $operator, string $value): string
+    {
+        return match ($operator) {
+            Operator::binaryEqual->value => "CAST($field AS LVARCHAR) = CAST($value AS LVARCHAR)",
+            // LVARCHAR equality ignores trailing spaces, so binaryEqualExact also compares byte lengths.
+            // Operator::binaryEqualExact->value => "(CAST($field AS LVARCHAR) = CAST($value AS LVARCHAR)"
+            //     ." AND OCTET_LENGTH($field) = OCTET_LENGTH($value))",
+            default => parent::buildFilterCondition($field, $operator, $value),
+        };
     }
 
     protected function buildSelectPrefix(array $limit): string

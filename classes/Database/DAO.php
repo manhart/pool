@@ -734,6 +734,14 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
         return implode('', $queryParts);
     }
 
+    /**
+     * Builds a filter condition from the prepared SQL operands.
+     */
+    protected function buildFilterCondition(string $field, string $operator, string $value): string
+    {
+        return "$field $operator $value";
+    }
+
     private function assembleFilterRecord(array $record): string
     {
         $field = $this->translateValues ? //get field 'name'
@@ -748,6 +756,10 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
         };
 
         $values =& $record[2];//reference assignment doesn't emit warning upon undefined keys
+
+        // TODO: Review NULL comparisons by the end of January 2027.
+        assert($values !== null || !in_array($innerOperator, [Operator::equal->value, Operator::binaryEqual->value, Operator::notEqual->value, '<>'], true),
+            "DAO filter compares $field to NULL using $innerOperator");
         $dateFormat = is_string($record[3] ?? null) ? $record[3] : null;
         if (is_array($values)) {//multi-value operation
             if ($innerOperator === Operator::between->value || $innerOperator === Operator::notBetween->value) {
@@ -775,7 +787,8 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
         } else {
             $value = $this->toSqlLiteral($values, $field, $dateFormat);
         }
-        return "$field $innerOperator $value";
+
+        return $this->buildFilterCondition($field, $innerOperator, $value);
     }
 
     /**

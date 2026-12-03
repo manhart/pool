@@ -24,6 +24,14 @@ enum Operator: string
 {
     // Comparison operators
     case equal = '=';
+    /**
+     * Matches the exact spelling, including case and accents.
+     *
+     * @see Operator::equal
+     */
+    case binaryEqual = 'binaryEqual';
+    // Reserved for comparisons that also distinguish trailing spaces.
+    // case binaryEqualExact = 'binaryEqualExact';
     case notEqual = '!=';
     case greater = '>';
     case greaterEqual = '>=';

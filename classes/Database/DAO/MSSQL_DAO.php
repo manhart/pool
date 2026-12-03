@@ -12,12 +12,25 @@ namespace pool\classes\Database\DAO;
 
 use pool\classes\Core\RecordSet;
 use pool\classes\Database\DAO;
+use pool\classes\Database\Operator;
 
 use function array_fill_keys;
 
 class MSSQL_DAO extends DAO
 {
     protected array $symbolQuote = ['[', ']'];
+
+    /** Compares Unicode text using SQL Server's BIN2 collation. */
+    protected function buildFilterCondition(string $field, string $operator, string $value): string
+    {
+        return match ($operator) {
+            Operator::binaryEqual->value => "CONVERT(nvarchar(max), $field) COLLATE Latin1_General_100_BIN2 = CONVERT(nvarchar(max), $value)",
+            // SQL Server pads the shorter string for equality, so binaryEqualExact also compares byte lengths.
+            // Operator::binaryEqualExact->value => "(CONVERT(nvarchar(max), $field) COLLATE Latin1_General_100_BIN2 = CONVERT(nvarchar(max), $value)"
+            //     ." AND DATALENGTH(CONVERT(nvarchar(max), $field)) = DATALENGTH(CONVERT(nvarchar(max), $value)))",
+            default => parent::buildFilterCondition($field, $operator, $value),
+        };
+    }
 
     /**
      * MSSQL requires a ORDER BY-clause if there is a LIMIT-clause. By default, if nothing is given we sort by the primary key.

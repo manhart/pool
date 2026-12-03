@@ -55,6 +55,18 @@ class MySQL_DAO extends DAO
         $this->setColumns(...$this->columns);
     }
 
+    /** The plain equality lets MariaDB use a column index for binaryEqual. */
+    protected function buildFilterCondition(string $field, string $operator, string $value): string
+    {
+        return match ($operator) {
+            Operator::binaryEqual->value => "($field = $value AND $field = CONVERT($value USING utf8mb4) COLLATE utf8mb4_bin)",
+            // utf8mb4_bin ignores trailing spaces, so binaryEqualExact also compares character lengths.
+            // Operator::binaryEqualExact->value => "($field = CONVERT($value USING utf8mb4) COLLATE utf8mb4_bin"
+            //     ." AND CHAR_LENGTH($field) = CHAR_LENGTH($value))",
+            default => parent::buildFilterCondition($field, $operator, $value),
+        };
+    }
+
     /**
      * Place MySQL/MariaDB locking clauses after ORDER BY and LIMIT.
      *
