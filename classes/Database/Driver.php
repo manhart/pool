@@ -15,6 +15,7 @@ use pool\classes\Database\Exception\DatabaseConnectionException;
 use RuntimeException;
 
 use function extension_loaded;
+use function str_replace;
 
 abstract class Driver
 {
@@ -131,10 +132,17 @@ abstract class Driver
      */
     abstract public function free(mixed $result): void;
 
-    /**
-     * Escapes special characters in a string for use in an SQL statement, taking into account the current charset of the connection
-     */
-    abstract public function escape(Connection $connection, string $string): string;
+    /** Escapes the literal's contents by doubling single quotes. quoteString() supplies the delimiters. */
+    protected function escape(Connection $connection, string $value): string
+    {
+        return str_replace("'", "''", $value);
+    }
+
+    /** Quotes a raw string as a complete SQL literal, including the delimiters and any dialect-specific prefix. */
+    public function quoteString(Connection $connection, string $value): string
+    {
+        return "'".$this->escape($connection, $value)."'";
+    }
 
     /**
      * Closes the connection

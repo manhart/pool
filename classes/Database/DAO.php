@@ -59,15 +59,6 @@ use function strtolower;
 abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, \Stringable
 {
     /**
-     * don't quote the value in the (sql) query
-     */
-    public const int DAO_NO_QUOTES = 1;
-    /**
-     * don't escape the value in the (sql) query
-     */
-    public const int DAO_NO_ESCAPE = 2;
-
-    /**
      * Data types (Bitmask: types and flags (NULLABLE is a flag))
      */
     public const int NULLABLE = 1;
@@ -547,13 +538,13 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
             $count = count($key);
             for ($i = 0; $i < $count; $i++) {
                 $keyName = $key[$i];
-                $conditions[] = "$alias$keyName={$this->escapeValue($id[$i])}";
+                $conditions[] = "$alias$keyName={$this->toSqlLiteral($id[$i])}";
                 if (!isset($id[$i + 1])) {
                     break;
                 }
             }
         } else {
-            $conditions[] = "$alias$key={$this->escapeValue($id)}";
+            $conditions[] = "$alias$key={$this->toSqlLiteral($id)}";
         }
         return implode(' AND ', $conditions);
     }
@@ -655,18 +646,13 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
     }
 
     /**
-     * Escapes and/or quotes a value for safe usage in an SQL query.
+     * Formats a PHP value as a SQL operand. Strings use quoteString(). Numbers, booleans and NULL are emitted unquoted.
+     * Commands resolve to their SQL expression and SqlStatement supplies its SQL verbatim.
+     *
+     * @param string|null $field Column used by field-dependent commands such as Commands::Reset.
+     * @param string|null $dateFormat PHP format for DateTimeInterface values, defaulting to 'Y-m-d H:i:s'.
      */
-    protected function escapeValue(mixed $value, false|int $noEscape = false, false|int $noQuotes = false): int|float|string
-    {
-        if (is_int($value) || is_float($value)) {
-            return $value;
-        }// If the value is not a string that can be directly used, that can be directly used in SQL escape and quote it.
-        $value = $noEscape ? $value : $this->escapeSQL($value);
-        return $noQuotes ? $value : "'$value'"; //quote
-    }
-
-    private function toSqlLiteral(mixed $value, ?string $field = null, false|int $noEscape = false, false|int $noQuotes = false, ?string $dateFormat = null): string
+    public function toSqlLiteral(mixed $value, ?string $field = null, ?string $dateFormat = null): string
     {
         if ($value instanceof Commands) {//TODO? Edge case with translatedValues and Command Default
             $expression = $this->commands[$value->name];
@@ -683,22 +669,24 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
             'NULL' => 'NULL',
             'boolean' => bool2string($value),
             'double', 'integer' => (string)$value,
-            default => (string)$this->escapeValue($value, $noEscape, $noQuotes),
+            default => $this->quoteString($value),
         };
     }
 
     /**
+     * Quotes a raw string as a complete SQL string literal for this DAO's database.
+     *
      * @throws DatabaseConnectionException|InvalidArgumentException
      */
-    public function escapeSQL(mixed $value): string
+    public function quoteString(string $value): string
     {
-        return $this->getDataInterface()->escape($value, $this->database);
+        return $this->getDataInterface()->quoteString($value, $this->database);
     }
 
     /**
      * Build complex conditions for where or on clauses
      *
-     * @param array $filter_rules Filter rules in the following format [[columnName, operator, value], ...]
+     * @param array $filter_rules Each [columnName, operator, value] rule accepts an optional fourth entry to format a DateTimeInterface operand.
      * @param Operator|null $operator Logical operator for combining all conditions
      * @param boolean $skip_next_operator true skips the first logical operator
      * @param string $initialOperator Initial logical operator, if the first rule is not an array and not a logical operator
@@ -760,21 +748,16 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
         };
 
         $values =& $record[2];//reference assignment doesn't emit warning upon undefined keys
-        //parse quotation options (defaults to false)
-        $quoteSettings = is_int($record[3] ?? false) ? $record[3] : 0;
-        $noQuotes = $quoteSettings & self::DAO_NO_QUOTES;
-        $noEscape = $quoteSettings & self::DAO_NO_ESCAPE;
         $dateFormat = is_string($record[3] ?? null) ? $record[3] : null;
         if (is_array($values)) {//multi-value operation
             if ($innerOperator === Operator::between->value || $innerOperator === Operator::notBetween->value) {
                 $value = /* min */
-                    $this->escapeValue($values[0], $noEscape, $noQuotes);
+                    $this->toSqlLiteral($values[0], $field);
                 $value .= ' '.Operator::and->value.' ';
                 $value .= /* max */
-                    $this->escapeValue($values[1], $noEscape, $noQuotes);
+                    $this->toSqlLiteral($values[1], $field);
             } else {//enlist all values e.g., in, not in
-                //apply the quotation rules
-                $values = array_map(fn($value) => $this->escapeValue($value, $noEscape, $noQuotes), $values);
+                $values = array_map(fn($value) => $this->toSqlLiteral($value, $field), $values);
                 $value = implode(', ', $values);//for some reason '0' is false
                 if ($value === '') {
                     return 'false';
@@ -790,7 +773,7 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
                 default => 'NULL'
             };
         } else {
-            $value = $this->toSqlLiteral($values, $field, $noEscape, $noQuotes, $dateFormat);
+            $value = $this->toSqlLiteral($values, $field, $dateFormat);
         }
         return "$field $innerOperator $value";
     }
@@ -1181,13 +1164,13 @@ abstract class DAO extends PoolObject implements DatabaseAccessObjectInterface, 
     protected function formatSqlValue(mixed $value, string $column): string
     {
         $columnMeta = $this->getMetaData('columns')[$column] ?? [];
-        $type = $columnMeta['type'] ?? '';
         if (is_array($value)) {
             //if(in_array($type, ['json', 'text', 'mediumtext', 'longtext'])) return json_encode($value);
-            return is_null($value[0]) ? 'NULL' : $this->escapeValue($value[0]);//? json_encode would make more sense? Where is it used?
+            return is_null($value[0]) ? 'NULL' : $this->toSqlLiteral($value[0]);//? json_encode would make more sense? Where is it used?
         }
         if (is_int($value) || is_float($value)) {
-            return match ($type) {
+            $columnType = $columnMeta['type'] ?? '';
+            return match ($columnType) {
                 'int'   => (string)(int)$value,
                 'float' => (string)(float)$value,
                 default => (string)$value,

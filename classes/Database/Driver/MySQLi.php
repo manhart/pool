@@ -146,12 +146,10 @@ class MySQLi extends Driver
         return $connection->getConnection()->affected_rows;
     }
 
-    /**
-     * Escapes special characters in a string for use in an SQL statement, taking into account the current charset of the connection
-     */
-    public function escape(Connection $connection, string $string): string
+    /** Escapes the literal's contents using the active MySQLi connection's character set. */
+    protected function escape(Connection $connection, string $value): string
     {
-        return $connection->getConnection()->real_escape_string($string);
+        return $connection->getConnection()->real_escape_string($value);
     }
 
     /**
@@ -177,8 +175,8 @@ class MySQLi extends Driver
                 NUMERIC_SCALE,
                 COLUMN_KEY
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = '$database'
-              AND TABLE_NAME = '$table'
+            WHERE TABLE_SCHEMA = {$this->quoteString($connection, $database)}
+              AND TABLE_NAME = {$this->quoteString($connection, $table)}
             SQL;
         $result = @$connection->getConnection()->query($query, MYSQLI_USE_RESULT);
         $fieldList = $fields = $pk = [];

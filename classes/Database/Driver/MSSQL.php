@@ -178,10 +178,10 @@ class MSSQL extends Driver
         return sqlsrv_rows_affected($result);
     }
 
-    /** Escape single quotes in a SQL Server string literal. */
-    public function escape(Connection $connection, string $string): string
+    /** Quotes a raw string as a SQL Server Unicode literal with the N prefix. */
+    public function quoteString(Connection $connection, string $value): string
     {
-        return str_replace("'", "''", $string);
+        return 'N'.parent::quoteString($connection, $value);
     }
 
     /**

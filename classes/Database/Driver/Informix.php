@@ -39,7 +39,6 @@ use function odbc_prepare;
 use function odbc_rollback;
 use function range;
 use function str_contains;
-use function str_replace;
 use function strlen;
 
 class Informix extends Driver
@@ -175,11 +174,6 @@ class Informix extends Driver
         return $rows < 0 ? false : $rows;
     }
 
-    public function escape(Connection $connection, string $string): string
-    {
-        return str_replace("'", "''", $string);
-    }
-
     public function getLastId(Connection $connection): int|string
     {
         /** @noinspection SqlResolve */
@@ -200,7 +194,7 @@ class Informix extends Driver
             [$owner, $table] = explode('.', $table, 2);
         }
 
-        $ownerCondition = $owner ? 'AND t.owner = '.$this->quoteLiteral($connection, $owner) : '';
+        $ownerCondition = $owner ? 'AND t.owner = '.$this->quoteString($connection, $owner) : '';
         $pkPartChecks = implode(
             "\n                    OR ",
             array_map(static fn(int $part) => "c.colno = ABS(i.part$part)", range(1, 16)),
@@ -219,7 +213,7 @@ class Informix extends Driver
             INNER JOIN syscolumns c ON c.tabid = t.tabid
             LEFT JOIN sysconstraints sc ON sc.tabid = t.tabid AND sc.constrtype = 'P'
             LEFT JOIN sysindexes i ON i.idxname = sc.idxname AND i.owner = sc.owner
-            WHERE t.tabname = {$this->quoteLiteral($connection, $table)}
+            WHERE t.tabname = {$this->quoteString($connection, $table)}
               $ownerCondition
             ORDER BY c.colno
             SQL;
@@ -257,11 +251,6 @@ class Informix extends Driver
             $fields,
             $pk,
         ];
-    }
-
-    private function quoteLiteral(Connection $connection, string $value): string
-    {
-        return "'".$this->escape($connection, $value)."'";
     }
 
     private function getInformixTypeName(int $baseType): string

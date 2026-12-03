@@ -71,9 +71,10 @@ class Connection extends PoolObject
         return $this->driver->affectedRows($this, $result);
     }
 
-    public function escape(string $string): string
+    /** Returns a complete SQL string literal using this connection's driver. */
+    public function quoteString(string $value): string
     {
-        return $this->driver->escape($this, $string);
+        return $this->driver->quoteString($this, $value);
     }
 
     public function getTableColumnsInfo(string $database, string $table): array

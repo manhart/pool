@@ -1025,14 +1025,13 @@ class DataInterface extends PoolObject
     }
 
     /**
-     * Escapes special characters in a string for use in an SQL statement, taking into account the current charset of the connection
+     * Quotes a raw string for the given database alias. An empty alias selects the default database.
      *
      * @throws DatabaseConnectionException|InvalidArgumentException
      */
-    public function escape(string $string, $databaseAlias = ''): string
+    public function quoteString(string $value, $databaseAlias = ''): string
     {
-        $connection = $this->getDBConnection($databaseAlias, ConnectionMode::READ);
-        return $this->driver->escape($connection, $string);
+        return $this->getDBConnection($databaseAlias, ConnectionMode::READ)->quoteString($value);
     }
 
     /**

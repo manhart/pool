@@ -15,7 +15,9 @@ namespace pool\tests;
 use PHPUnit\Framework\TestCase;
 use pool\classes\Core\RecordSet;
 use pool\classes\Database\Commands;
+use pool\classes\Database\Connection;
 use pool\classes\Database\DAO\Informix_DAO;
+use pool\classes\Database\Driver\Informix;
 use pool\classes\Database\Operator;
 use pool\classes\Exception\DAOException;
 
@@ -81,14 +83,14 @@ class InformixDAOTest extends TestCase
     {
         $sql = $this->sqlFrom(
             TestInformixUserDao::create(throws: true)->insert([
-                'email' => 'user@mail.local',
+                'email' => "o'connor@mail.local",
                 'deleted' => false,
             ]),
         );
 
         // language=genericsql
         $this->assertSame(
-            'INSERT INTO User (email,deleted) VALUES (\'user@mail.local\',false)',
+            "INSERT INTO User (email,deleted) VALUES ('o''connor@mail.local',false)",
             $sql,
         );
     }
@@ -148,9 +150,10 @@ class InformixDAOTest extends TestCase
 
 class SqlCapturingInformixDao extends Informix_DAO
 {
-    public function escapeSQL(mixed $value): string
+    public function quoteString(string $value): string
     {
-        return (string)$value;
+        $driver = (new \ReflectionClass(Informix::class))->newInstanceWithoutConstructor();
+        return (new Connection(null, $driver))->quoteString($value);
     }
 
     protected function execute(string $sql, ?callable $customCallback = null): RecordSet

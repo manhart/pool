@@ -116,7 +116,7 @@ class DataInterfaceParameterTest extends TestCase
         }
     }
 
-    public function testMssqlFallbackDaoEscapesApostrophesInFilterValues(): void
+    public function testMssqlFallbackDaoQuotesFilterStringsAsUnicodeLiterals(): void
     {
         $driver = $this->getStubBuilder(MSSQL::class)->disableOriginalConstructor()
             ->onlyMethods(['connect', 'close', 'getTableColumnsInfo'])->getStub();
@@ -133,7 +133,9 @@ class DataInterfaceParameterTest extends TestCase
 
             $this->assertInstanceOf(MSSQL_DAO::class, $dao);
             $filter = new \ReflectionMethod(DAO::class, 'buildFilter');
-            self::assertSame("name = 'O''Connor'", $filter->invoke($dao, [['name', Operator::equal, "O'Connor"]], null, true));
+            foreach (["O'Connor" => "N'O''Connor'", '東京' => "N'東京'", '' => "N''"] as $value => $literal) {
+                self::assertSame("name = $literal", $filter->invoke($dao, [['name', Operator::equal, $value]], null, true));
+            }
         }
         finally {
             $interface->unregister();
@@ -202,11 +204,6 @@ class CapturingDriver extends Driver
 
     public function free(mixed $result): void
     {
-    }
-
-    public function escape(Connection $connection, string $string): string
-    {
-        return $string;
     }
 
     public function close(Connection $connection): void

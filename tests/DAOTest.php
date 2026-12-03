@@ -25,6 +25,13 @@ use pool\classes\Exception\SecurityException;
 
 class DAOTest extends TestCase
 {
+    public function testInFilterQuotesEachListValue(): void
+    {
+        $dao = TestUserDao::createWithColumns('emailAddress');
+        $result = $dao->getMultiple(filter: [['emailAddress', Operator::in, ['a', 'b']]]);
+        self::assertStringEndsWith("WHERE emailAddress in ('a', 'b')", $this->sqlFrom($result));
+    }
+
     public static function selectLocks(): iterable
     {
         yield 'exclusive' => [[SelectLock::forUpdate], 'FOR UPDATE'];
@@ -380,13 +387,13 @@ class DAOTest extends TestCase
         );
     }
 
-    public function testGetMultipleWithNoQuoteAndNoEscapeFlagsKeepsRawFilterLiteral(): void
+    public function testGetMultipleComparesColumnsWithSqlStatement(): void
     {
         $sql = $this->sqlFrom(
             TestUserDao::create(throws: true)
                 ->setColumns('emailAddress')
                 ->getMultiple(filter: [
-                    ['emailAddress', Operator::equal, 'User.emailAddress', TestUserDao::DAO_NO_QUOTES | TestUserDao::DAO_NO_ESCAPE],
+                    ['emailAddress', Operator::equal, new SqlStatement('User.emailAddress')],
                 ]),
         );
 
@@ -405,9 +412,9 @@ class DAOTest extends TestCase
 
 class SqlCapturingMySqlDao extends MySQL_DAO
 {
-    public function escapeSQL(mixed $value): string
+    public function quoteString(string $value): string
     {
-        return (string)$value;
+        return "'".str_replace("'", "''", $value)."'";
     }
 
     protected function execute(string $sql, ?callable $customCallback = null): RecordSet
