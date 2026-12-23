@@ -756,26 +756,23 @@ class Weblication extends Component
      * @return string Filename or empty string in case of failure
      * @throws FileNotFoundException
      */
-    public function findImage(string $filename, ?string $skin = null): string
+    public function findImage(string $filename, string|array|null $skin = null): string
     {
-        $skinFolder = addEndingSlash($skin ?? $this->skin);
-        $language = addEndingSlash($this->language);
-        $images = 'images/';
-
-        # Ordner skins
-        $folder_skins = addEndingSlash(PWD_TILL_SKINS).$skinFolder;
-        $folder_images = $folder_skins.$images;
-        $folder_language = $folder_skins.addEndingSlash($language).$images;
-
-        // Language Ordner
-        if (is_dir($folder_language) && file_exists($folder_language.$filename)) {
-            return $folder_language.$filename;
+        $skins = (array)$skin;
+        foreach ($skins as $skinOption) {
+            $skinFolder = addEndingSlash($skinOption ?? $this->skin);
+            $language = addEndingSlash($this->language);
+            $images = 'images/';# Ordner skins
+            $folder_skins = addEndingSlash(PWD_TILL_SKINS) . $skinFolder;
+            $folder_images = $folder_skins . $images;
+            $folder_language = $folder_skins . addEndingSlash($language) . $images;// Language Ordner
+            if (is_dir($folder_language) && file_exists($folder_language . $filename)) {
+                return $folder_language . $filename;
+            }// Images Ordner
+            if (is_dir($folder_images) && file_exists($folder_images . $filename)) {
+                return $folder_images . $filename;
+            }
         }
-        // Images Ordner
-        if (is_dir($folder_images) && file_exists($folder_images.$filename)) {
-            return $folder_images.$filename;
-        }
-
         throw new FileNotFoundException("Image '$folder_images$filename' ".__METHOD__.' not found.');
     }
 
