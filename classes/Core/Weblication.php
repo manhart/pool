@@ -753,12 +753,14 @@ class Weblication extends Component
      * Searches the given image in a fixed directory skins folder structure.
      *
      * @param string $filename wanted image
+     * @param string|array|null $skin Skin subfolder in PWD_TILL_SKINS. When an array is given the options are checked in order until a matching file is found or all options are exhausted. null will be replaced with the default skin, if an array does not contain a null the default skin is not checked.
      * @return string Filename or empty string in case of failure
+     * @see PWD_TILL_SKINS
      * @throws FileNotFoundException
      */
     public function findImage(string $filename, string|array|null $skin = null): string
     {
-        $skins = (array)$skin;
+        $skins = (array)($skin ?? [null]);
         foreach ($skins as $skinOption) {
             $skinFolder = addEndingSlash($skinOption ?? $this->skin);
             $language = addEndingSlash($this->language);
