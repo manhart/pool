@@ -2024,3 +2024,10 @@ function dateIntervalFromFloat(float $intervalSeconds): DateInterval {
     $dateInterval->f = $intervalSeconds;
     return $dateInterval;
 }
+
+/** https://www.php.net/manual/en/class.arrayiterator.php#127869 */
+function &getArrayIterator(array &$a): Iterator {
+    foreach ($a as $k => &$v) {
+        yield $k => $v;
+    }
+}
